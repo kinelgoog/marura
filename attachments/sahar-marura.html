@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Сахар и Марура</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: #1a1a2e;
+    color: #fff;
+    font-family: 'Press Start 2P', monospace;
+    touch-action: none;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 10px 8px 0;
+  }
+  h1 {
+    font-size: 12px;
+    margin-bottom: 8px;
+    color: #ff9ecf;
+    text-align: center;
+    line-height: 1.5;
+  }
+  #game-wrap {
+    position: relative;
+    border: 3px solid #ff9ecf;
+    box-shadow: 0 0 0 3px #5e2b4e, 0 0 16px #ff9ecf55;
+    max-width: 100%;
+  }
+  canvas {
+    display: block;
+    background: #1a1330;
+    image-rendering: pixelated;
+    width: 100%;
+    max-width: 360px;
+    height: auto;
+  }
+  #ui {
+    margin-top: 10px;
+    font-size: 9px;
+    text-align: center;
+    line-height: 1.7;
+    color: #ffcce0;
+    padding: 0 6px;
+  }
+  #msg {
+    min-height: 28px;
+    color: #fff;
+    margin-top: 6px;
+  }
+  .hearts { color: #ff6b9d; font-size: 14px; letter-spacing: 2px; }
+
+  /* virtual controls */
+  #controls {
+    display: flex;
+    justify-content: center;
+    gap: 40px;
+    margin-top: 14px;
+    width: 100%;
+    max-width: 320px;
+    user-select: none;
+  }
+  .pad {
+    display: grid;
+    grid-template-columns: 48px 48px 48px;
+    grid-template-rows: 48px 48px 48px;
+    gap: 4px;
+  }
+  .btn {
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    background: #3a2a4a;
+    border: 2px solid #ff9ecf;
+    color: #ff9ecf;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+  }
+  .btn:active, .btn.pressed {
+    background: #ff9ecf;
+    color: #1a1a2e;
+  }
+  .btn.empty { visibility: hidden; }
+  #hint {
+    font-size: 8px;
+    color: #aa88aa;
+    margin-top: 8px;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+  <h1>Сахар ♥ Марура</h1>
+  <div id="game-wrap">
+    <canvas id="c" width="320" height="240"></canvas>
+  </div>
+  <div id="ui">
+    <div class="hearts" id="hearts">♥ ♡ ♡</div>
+    <div id="msg">Сахар ищет Маруру...</div>
+  </div>
+
+  <div id="controls">
+    <div class="pad" id="dpad">
+      <div class="btn empty"></div>
+      <div class="btn" data-dir="up">▲</div>
+      <div class="btn empty"></div>
+      <div class="btn" data-dir="left">◀</div>
+      <div class="btn empty"></div>
+      <div class="btn" data-dir="right">▶</div>
+      <div class="btn empty"></div>
+      <div class="btn" data-dir="down">▼</div>
+      <div class="btn empty"></div>
+    </div>
+  </div>
+  <div id="hint">Можно и стрелками на клавиатуре</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+const W = 320, H = 240;
+
+function rect(x, y, w, h, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.floor(x), Math.floor(y), w, h);
+}
+
+function drawSnowman(x, y) {
+  rect(x+4, y+10, 8, 8, '#e8f4ff');
+  rect(x+5, y+4, 6, 7, '#e8f4ff');
+  rect(x+6, y+6, 1, 1, '#222');
+  rect(x+9, y+6, 1, 1, '#222');
+  rect(x+7, y+8, 2, 1, '#ff8fab');
+  rect(x+3, y+10, 10, 2, '#9b5de5');
+  rect(x+11, y+12, 2, 4, '#9b5de5');
+  rect(x+5, y+2, 6, 2, '#333');
+  rect(x+6, y+1, 4, 1, '#333');
+  rect(x+2, y+12, 2, 1, '#8B5A2B');
+  rect(x+12, y+12, 2, 1, '#8B5A2B');
+}
+
+function drawFlower(x, y) {
+  rect(x+7, y+10, 2, 8, '#4caf50');
+  rect(x+4, y+13, 3, 2, '#66bb6a');
+  rect(x+10, y+14, 3, 2, '#66bb6a');
+  const pink = '#ff8fab';
+  rect(x+5, y+4, 6, 6, pink);
+  rect(x+4, y+5, 8, 4, pink);
+  rect(x+6, y+3, 4, 8, pink);
+  rect(x+6, y+6, 1, 1, '#222');
+  rect(x+9, y+6, 1, 1, '#222');
+  rect(x+7, y+8, 2, 1, '#e91e63');
+  rect(x+7, y+7, 2, 2, '#ffd54f');
+}
+
+function drawHeart(x, y, big=false) {
+  const s = big ? 2 : 1;
+  const c = '#ff4d6d';
+  rect(x+1*s, y, 2*s, 1*s, c);
+  rect(x+4*s, y, 2*s, 1*s, c);
+  rect(x, y+1*s, 8*s, 2*s, c);
+  rect(x+1*s, y+3*s, 6*s, 1*s, c);
+  rect(x+2*s, y+4*s, 4*s, 1*s, c);
+  rect(x+3*s, y+5*s, 2*s, 1*s, c);
+}
+
+// game state
+let player = { x: 24, y: 180, speed: 1.6 };
+let marura = { x: 260, y: 40 };
+let hearts = [
+  { x: 80, y: 140, taken: false },
+  { x: 160, y: 90, taken: false },
+  { x: 220, y: 160, taken: false }
+];
+let collected = 0;
+let won = false;
+let keys = {};
+let frame = 0;
+let msg = 'Сахар ищет Маруру...';
+
+// fewer snowflakes for "a bit of snow"
+let flakes = Array.from({length: 18}, () => ({
+  x: Math.random()*W,
+  y: Math.random()*H,
+  s: 1 + Math.random()*1.2,
+  sp: 0.25 + Math.random()*0.45
+}));
+
+// lanterns: positions + phase for blinking
+const lanterns = [
+  { x: 40,  y: 118, phase: 0.0 },
+  { x: 150, y: 110, phase: 1.7 },
+  { x: 250, y: 122, phase: 3.2 }
+];
+
+// keyboard
+document.addEventListener('keydown', e => { keys[e.key] = true; e.preventDefault(); });
+document.addEventListener('keyup', e => { keys[e.key] = false; });
+
+// touch / virtual buttons
+const activeDirs = { up: false, down: false, left: false, right: false };
+
+document.querySelectorAll('.btn[data-dir]').forEach(btn => {
+  const dir = btn.dataset.dir;
+
+  const press = (e) => {
+    e.preventDefault();
+    activeDirs[dir] = true;
+    btn.classList.add('pressed');
+  };
+  const release = (e) => {
+    e.preventDefault();
+    activeDirs[dir] = false;
+    btn.classList.remove('pressed');
+  };
+
+  btn.addEventListener('touchstart', press, {passive: false});
+  btn.addEventListener('touchend', release, {passive: false});
+  btn.addEventListener('touchcancel', release, {passive: false});
+  btn.addEventListener('mousedown', press);
+  btn.addEventListener('mouseup', release);
+  btn.addEventListener('mouseleave', release);
+});
+
+// also allow dragging on the canvas itself (swipe direction)
+let touchStart = null;
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  const t = e.touches[0];
+  touchStart = { x: t.clientX, y: t.clientY };
+}, {passive: false});
+
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (!touchStart) return;
+  const t = e.touches[0];
+  const dx = t.clientX - touchStart.x;
+  const dy = t.clientY - touchStart.y;
+  const dead = 12;
+  activeDirs.left  = dx < -dead;
+  activeDirs.right = dx >  dead;
+  activeDirs.up    = dy < -dead;
+  activeDirs.down  = dy >  dead;
+}, {passive: false});
+
+canvas.addEventListener('touchend', () => {
+  touchStart = null;
+  activeDirs.up = activeDirs.down = activeDirs.left = activeDirs.right = false;
+});
+
+function update() {
+  if (won) return;
+
+  let dx = 0, dy = 0;
+  if (keys['ArrowLeft'] || keys['a'] || activeDirs.left)  dx = -player.speed;
+  if (keys['ArrowRight']|| keys['d'] || activeDirs.right) dx =  player.speed;
+  if (keys['ArrowUp']   || keys['w'] || activeDirs.up)    dy = -player.speed;
+  if (keys['ArrowDown'] || keys['s'] || activeDirs.down)  dy =  player.speed;
+
+  player.x = Math.max(4, Math.min(W - 20, player.x + dx));
+  player.y = Math.max(4, Math.min(H - 24, player.y + dy));
+
+  hearts.forEach(h => {
+    if (!h.taken && Math.abs(player.x - h.x) < 14 && Math.abs(player.y - h.y) < 14) {
+      h.taken = true;
+      collected++;
+      document.getElementById('hearts').textContent = '♥ '.repeat(collected) + '♡ '.repeat(3-collected);
+      if (collected === 1) msg = 'Одно сердечко! Марура улыбается...';
+      if (collected === 2) msg = 'Ещё одно! Почти рядом...';
+      if (collected === 3) msg = 'Все сердечки! Теперь к Маруре ♥';
+    }
+  });
+
+  if (collected === 3 && Math.abs(player.x - marura.x) < 22 && Math.abs(player.y - marura.y) < 22) {
+    won = true;
+    msg = 'Сахар и Марура встретились! ♥♥♥';
+  }
+
+  document.getElementById('msg').textContent = msg;
+}
+
+function drawLantern(lx, ly, phase) {
+  // pole
+  rect(lx + 3, ly, 2, 40, '#3e2723');
+  // arm
+  rect(lx - 2, ly + 4, 10, 2, '#3e2723');
+  // lamp body
+  rect(lx - 1, ly + 6, 8, 7, '#5d4037');
+
+  // soft blink: mostly on, occasional dim
+  const flicker = 0.65 + 0.35 * Math.sin(frame * 0.07 + phase)
+                + 0.15 * Math.sin(frame * 0.31 + phase * 2);
+  const on = flicker > 0.35;
+
+  if (on) {
+    // warm glow
+    const g = Math.min(1, flicker);
+    ctx.globalAlpha = 0.22 * g;
+    rect(lx - 10, ly + 2, 26, 22, '#ffb74d');
+    ctx.globalAlpha = 0.45 * g;
+    rect(lx - 4, ly + 5, 14, 12, '#ffcc80');
+    ctx.globalAlpha = 1;
+    // bright core
+    rect(lx + 1, ly + 7, 4, 4, '#fff8e1');
+    rect(lx + 2, ly + 8, 2, 2, '#ffe082');
+  } else {
+    // almost off
+    rect(lx + 1, ly + 7, 4, 4, '#4e342e');
+  }
+}
+
+function drawBackground() {
+  // night autumn sky
+  rect(0, 0, W, 90, '#1a1330');
+  rect(0, 90, W, 40, '#2a1f3d');
+  rect(0, 130, W, 30, '#3d2b1f');
+
+  // distant yellow/orange tree silhouettes
+  const treeColors = ['#c47a2a', '#d4a017', '#b86b1f', '#e8b84a'];
+  for (let i = 0; i < 9; i++) {
+    const tx = 8 + i * 36;
+    const th = 28 + (i % 3) * 8;
+    const col = treeColors[i % treeColors.length];
+    // trunk
+    rect(tx + 6, 130 - 4, 4, 18, '#3e2723');
+    // foliage blob
+    rect(tx, 130 - th, 16, th - 10, col);
+    rect(tx + 2, 130 - th - 4, 12, 8, col);
+    rect(tx + 4, 130 - th + 6, 8, 6, '#e8c547');
+  }
+
+  // ground – autumn leaves
+  rect(0, 150, W, 90, '#4a3520');
+  rect(0, 150, W, 12, '#6b4a2a');
+  // scattered leaf pixels
+  const leafCols = ['#e8a838', '#d4782a', '#c45c1a', '#f0c050', '#a05020'];
+  for (let i = 0; i < 60; i++) {
+    const lx = (i * 37 + 13) % W;
+    const ly = 158 + (i * 17) % 55;
+    rect(lx, ly, 2 + (i % 2), 1 + (i % 2), leafCols[i % leafCols.length]);
+  }
+
+  // lanterns with blinking
+  lanterns.forEach(L => drawLantern(L.x, L.y, L.phase));
+
+  // light snow on top
+  flakes.forEach(f => {
+    f.y += f.sp;
+    if (f.y > H) { f.y = -4; f.x = Math.random() * W; }
+    rect(f.x, f.y, f.s, f.s, '#ffffffcc');
+  });
+}
+
+function draw() {
+  drawBackground();
+
+  hearts.forEach(h => {
+    if (!h.taken) {
+      const by = h.y + Math.sin(frame * 0.08 + h.x) * 2;
+      drawHeart(h.x, by);
+    }
+  });
+
+  drawFlower(marura.x, marura.y + Math.sin(frame * 0.05) * 1.5);
+  drawSnowman(player.x, player.y);
+
+  if (won) {
+    ctx.fillStyle = 'rgba(255, 158, 207, 0.35)';
+    ctx.fillRect(0, 0, W, H);
+    drawHeart(140, 90, true);
+    drawHeart(160, 70, true);
+    drawHeart(180, 95, true);
+  }
+
+  frame++;
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
